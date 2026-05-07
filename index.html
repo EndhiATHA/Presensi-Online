@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Enterprise Selfie Camera - Jambi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen p-4 md:p-10 flex items-center justify-center font-sans text-slate-800">
+  <div class="max-w-6xl w-full bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200">
+    
+    <div class="bg-indigo-900 p-6 text-white text-center">
+      <h2 class="text-2xl font-black uppercase tracking-widest text-white">System Camera Interface</h2>
+      <p class="text-indigo-300 text-xs mt-1 font-bold">OPERATIONAL DIGITAL INTERFACE v4.0</p>
+    </div>
+
+    <div class="p-8">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        
+        <div class="space-y-6 flex flex-col h-full">
+          <div class="relative bg-slate-900 rounded-2xl overflow-hidden aspect-video flex items-center justify-center border-4 border-slate-200 shadow-inner">
+            <video id="video" class="w-full h-full object-cover transform -scale-x-100" autoplay playsinline></video>
+            <div id="loadingMsg" class="absolute inset-0 flex flex-col items-center justify-center text-white bg-slate-900 z-10">
+              <div class="animate-spin rounded-full h-10 w-10 border-b-2 border-white mb-4"></div>
+              Sistem Kamera Siaga...
+            </div>
+          </div>
+          
+          <div class="border-t border-slate-200 pt-6">
+            <button id="captureBtn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black py-4 px-8 rounded-2xl shadow-lg transition transform active:scale-95 flex items-center justify-center gap-3 text-lg">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              AMBIL FOTO SELFIE
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col h-full">
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-6 h-full shadow-sm">
+            <h3 class="text-slate-500 font-bold text-xs uppercase mb-4 tracking-widest pb-2 border-b">Hasil Tangkapan</h3>
+            
+            <div id="emptyState" class="flex flex-col items-center justify-center py-20 text-slate-300">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              <p>Foto Anda akan muncul di sini</p>
+            </div>
+
+            <div id="contentState" class="hidden h-full flex flex-col justify-between">
+              <div class="flex-grow flex items-center justify-center">
+                <img id="photo" class="max-w-full h-auto mx-auto rounded-lg border-2 border-dashed border-indigo-200 shadow-md transform -scale-x-100">
+              </div>
+              <div class="flex flex-col md:flex-row gap-3 mt-6 border-t pt-4">
+                <button onclick="uploadFoto()" id="uploadBtn" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl transition shadow-md">
+                  SIMPAN KE DRIVE
+                </button>
+                <button onclick="restartCamera()" class="bg-slate-200 text-slate-700 font-bold py-3 px-6 rounded-xl transition hover:bg-slate-300 text-sm">
+                  AMBIL ULANG
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <canvas id="canvas" class="hidden"></canvas>
+
+  <script>
+    // GANTI INI DENGAN URL WEB APP GOOGLE APPS SCRIPT ANDA
+    const scriptURL = "URL_WEB_APP_ANDA_DI_SINI";
+    
+    let base64Photo = "";
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const photo = document.getElementById('photo');
+    const captureBtn = document.getElementById('captureBtn');
+    const emptyState = document.getElementById('emptyState');
+    const contentState = document.getElementById('contentState');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const loadingMsg = document.getElementById('loadingMsg');
+
+    async function initCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ 
+          video: { 
+            facingMode: "user",
+            width: { ideal: 1920 }, // Resolusi tinggi desktop
+            height: { ideal: 1080 }
+          }, 
+          audio: false 
+        });
+        video.srcObject = stream;
+        loadingMsg.classList.add('hidden');
+      } catch (err) {
+        alert("Gagal akses kamera: " + err.message);
+        loadingMsg.innerHTML = `<span class="text-red-400 font-bold underline">AKSES DITOLAK</span><br><br><small>Refresh & pastikan klik 'Allow'.</small>`;
+      }
+    }
+
+    // Fungsi Mengambil Foto
+    captureBtn.addEventListener('click', () => {
+      const context = canvas.getContext('2d');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      
+      // Ambil frame video
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      
+      // Simpan sebagai Base64
+      base64Photo = canvas.toDataURL('image/png');
+      
+      // Update UI
+      photo.src = base64Photo;
+      emptyState.classList.add('hidden');
+      contentState.classList.remove('hidden');
+      captureBtn.innerText = "AMBIL ULANG";
+      
+      // Getar sebentar di mobile (optional)
+      if (navigator.vibrate) navigator.vibrate(100);
+    });
+
+    // Fungsi Mengirim ke Drive via Apps Script
+    function uploadFoto() {
+      if (!base64Photo) return alert("Ambil foto terlebih dahulu!");
+      
+      uploadBtn.innerText = "Menyimpan ke Drive...";
+      uploadBtn.disabled = true;
+
+      const fileName = "Selfie_" + new Date().getTime() + ".png";
+
+      fetch(scriptURL, {
+        method: 'POST',
+        body: JSON.stringify({ 
+          image: base64Photo,
+          filename: fileName
+        })
+      })
+      .then(res => res.json())
+      .then(res => {
+        alert("✓ Berhasil disimpan ke Google Drive Anda!");
+        restartCamera();
+      })
+      .catch(err => {
+        alert("Gagal kirim ke database. Cek izin Anyone pada deployment.");
+        uploadBtn.innerText = "SIMPAN KE DRIVE";
+        uploadBtn.disabled = false;
+      });
+    }
+
+    function restartCamera() {
+      base64Photo = "";
+      captureBtn.innerText = "AMBIL FOTO SELFIE";
+      emptyState.classList.remove('hidden');
+      contentState.classList.add('hidden');
+      uploadBtn.innerText = "SIMPAN KE DRIVE";
+      uploadBtn.disabled = false;
+    }
+
+    // Jalankan otomatis saat halaman dimuat
+    window.onload = initCamera;
+  </script>
+</body>
+</html>
